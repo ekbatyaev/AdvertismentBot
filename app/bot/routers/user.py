@@ -125,13 +125,26 @@ async def back_to_previous(event: MessageCallback, context: BaseContext):
     await context.set_state(NavigateStates.option_user_choice)
 
 
-@user_router.message_created(F.message.body.text,
-                             AnalyzeStates.message_analyze)
+@user_router.message_created(AnalyzeStates.message_analyze)
 async def message_analyze(event: MessageCreated,
                           context: BaseContext):
-    text = event.message.body.text
+
+    if event.message.link and event.message.link.type == "forward":
+        text = event.message.link.message.text
+    elif event.message.body:
+        text = event.message.body.text
+    else:
+        text = None
+
+    if not text or not text.strip():
+        await event.message.answer(
+            "Пришли **текст** или перешли **текстовое сообщение** 📝",
+            format=TextFormat.MARKDOWN
+        )
+        return
+
     await edit_last_message(context, text="Пришли мне **текст сообщения** 📝",
-                            format=TextFormat.MARKDOWN)
+                            format=TextFormat.MARKDOWN, attachments=[])
     await asyncio.sleep(0.5)
 
     ai_answer = (await event.message.answer(
