@@ -8,6 +8,8 @@ class Chunk(BaseModel):
     id: Optional[int] = None
 
     text: str
+    search_text: str
+
     embedding: np.ndarray = Field(exclude=True)
 
 

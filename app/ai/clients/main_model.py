@@ -1,68 +1,24 @@
 import asyncio
-import json
-import re
-from dataclasses import dataclass
-from typing import Any, Optional
-from openai import AsyncOpenAI, APIConnectionError, APITimeoutError, OpenAIError, NOT_GIVEN
 from app.ai.schemas import AiClientSendRequestResponse
 from app.settings import settings, logger
-
-
-class LLMClientError(Exception):
-    """Базовое исключение клиента."""
-
-
-class LLMRequestError(LLMClientError):
-    """Не удалось получить корректный ответ после всех попыток."""
-
-
-class LLMResponseParseError(LLMClientError):
-    """Ответ модели пришёл, но его не удалось распарсить в ожидаемый формат."""
-
-
-class LLMBadResponseError(LLMClientError):
-    """Запрос завершился со статусом failed/incomplete (например, модель не найдена)."""
-
-
-_CODE_FENCE_RE = re.compile(
-    r"^```(?:json)?\s*|\s*```$",
-    re.IGNORECASE | re.MULTILINE)
-
-
-def _extract_json(content: str) -> Any:
-    """
-    Достаёт JSON из ответа модели, даже если он обёрнут в markdown-разметку
-    (```json ... ```) или окружён лишним текстом.
-    """
-    cleaned = content.strip()
-
-    cleaned = _CODE_FENCE_RE.sub("", cleaned).strip()
-
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        pass
-
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        candidate = cleaned[start: end + 1]
-        try:
-            return json.loads(candidate)
-        except json.JSONDecodeError as e:
-            raise LLMResponseParseError(
-                f"Не удалось распарсить content как JSON: {content!r}"
-            ) from e
-
-    raise LLMResponseParseError(
-        f"Не удалось распарсить content как JSON: {
-            content!r}")
+from app.ai.clients.errors import (LLMRequestError,
+                                   LLMResponseParseError, LLMBadResponseError)
+from app.ai.clients.functions import extract_json
+from dataclasses import dataclass
+from typing import Any, Optional
+from openai import (
+    AsyncOpenAI,
+    APIConnectionError,
+    APITimeoutError,
+    OpenAIError,
+    NOT_GIVEN,
+)
 
 
 @dataclass
 class LLMClient:
-    api_key: str = settings.llm_api_key
     api_base: str = settings.llm_base_url
+    api_key: str = settings.llm_api_key
     model_name: str = settings.llm_model_name
     max_tokens: int = 30000
     temperature: float = 0.4
@@ -126,7 +82,7 @@ class LLMClient:
 
                     raw_output = response.output_text or ""
 
-                    result = _extract_json(raw_output)
+                    result = extract_json(raw_output)
                     return AiClientSendRequestResponse(
                         result=result,
                         input_tokens=response.usage.input_tokens,
@@ -162,6 +118,7 @@ class LLMClient:
 
 
 client = LLMClient()
+
 
 if __name__ == "__main__":
 

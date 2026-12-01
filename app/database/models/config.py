@@ -4,7 +4,7 @@ import onnxruntime as ort
 from tokenizers import Tokenizer
 
 
-# Глобавльные переменные эмбеддинг модели
+# Глобальные переменные эмбеддинг модели
 embedding_model: Optional[ort.InferenceSession] = None
 embedding_tokenizer: Optional[Tokenizer] = None
 embedding_counting_tokenizer: Optional[Tokenizer] = None
@@ -17,7 +17,13 @@ MAX_TOKENS_LENGTH = 1024
 # Глобальные переменные реранкинг модели
 reranker_model: Optional[ort.InferenceSession] = None
 reranker_tokenizer: Optional[Tokenizer] = None
-reranker_input_names = None
+reranker_input_names: set[str] = set()
+reranker_pad_id: int = 0
+
+RERANKER_BATCH_SIZE = 4
+RERANKER_MAX_TOKENS_LENGTH = 1024
+RERANKER_MAX_BATCH_TOKENS = 2048
+RERANKER_THREADS = 4
 
 
 def load_embedding_model() -> None:
@@ -54,19 +60,58 @@ def load_embedding_model() -> None:
 
 def load_reranker_model() -> None:
     """Вызывать один раз при старте приложения."""
-    global reranker_model, reranker_tokenizer, reranker_input_names
+
+    global reranker_model, reranker_tokenizer
+    global reranker_input_names, reranker_pad_id
+
+    if reranker_model is not None:
+        return
 
     model_path = settings.reranker_model_dir / "model_quantized.onnx"
     tokenizer_path = settings.reranker_model_dir / "tokenizer.json"
 
-    reranker_tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    if not model_path.is_file():
+        raise FileNotFoundError(model_path)
 
-    reranker_tokenizer.enable_truncation(max_length=MAX_TOKENS_LENGTH)
-    reranker_tokenizer.enable_padding()
+    if not tokenizer_path.is_file():
+        raise FileNotFoundError(tokenizer_path)
+
+    reranker_tokenizer = Tokenizer.from_file(
+        str(tokenizer_path)
+    )
+
+    reranker_tokenizer.enable_truncation(
+        max_length=RERANKER_MAX_TOKENS_LENGTH
+    )
+
+    # Padding будем выполнять самостоятельно
+    # после группировки по длине.
+    reranker_tokenizer.no_padding()
+
+    pad_id = reranker_tokenizer.token_to_id("[PAD]")
+
+    if pad_id is None:
+        pad_id = reranker_tokenizer.token_to_id("<pad>")
+
+    if pad_id is None:
+        raise RuntimeError(
+            "Не удалось определить PAD-токен реранкера"
+        )
+
+    reranker_pad_id = pad_id
 
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 4
+
+    options.intra_op_num_threads = RERANKER_THREADS
     options.inter_op_num_threads = 1
+
+    options.execution_mode = (
+        ort.ExecutionMode.ORT_SEQUENTIAL
+    )
+
+    options.graph_optimization_level = (
+        ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    )
 
     reranker_model = ort.InferenceSession(
         str(model_path),
@@ -78,6 +123,24 @@ def load_reranker_model() -> None:
         item.name
         for item in reranker_model.get_inputs()
     }
+
+    logger.info(
+        "RERANKER LOADED | batch_size={} | "
+        "max_length={} | max_batch_tokens={} | "
+        "threads={} | pad_id={}",
+        RERANKER_BATCH_SIZE,
+        RERANKER_MAX_TOKENS_LENGTH,
+        RERANKER_MAX_BATCH_TOKENS,
+        RERANKER_THREADS,
+        reranker_pad_id,
+    )
+
+    for item in reranker_model.get_inputs():
+        logger.info(
+            "RERANKER INPUT | name={} | shape={}",
+            item.name,
+            item.shape,
+        )
 
 
 def load_models() -> None:

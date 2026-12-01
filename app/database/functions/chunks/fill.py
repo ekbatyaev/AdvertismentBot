@@ -23,6 +23,52 @@ SUBPOINT_RE = re.compile(r"^[а-яё]\)\s+")
 TARGET_TOKENS = min(280, MAX_TOKENS_LENGTH)
 MAX_CHUNK_TOKENS = min(450, MAX_TOKENS_LENGTH)
 
+METADATA_RE = re.compile(
+    r"^#\s*\[[^\]]+\]:.*$",
+    flags=re.MULTILINE,
+)
+
+RAW_DOCUMENT_HEADER_RE = re.compile(
+    r"^РОССИЙСКАЯ ФЕДЕРАЦИЯ\n"
+    r"ФЕДЕРАЛЬНЫЙ ЗАКОН\n"
+    r"[^\n]+\n?",
+    flags=re.MULTILINE,
+)
+
+CHAPTER_HEADER_RE = re.compile(
+    r"^(?:Глава|Раздел)\s+[^\n]+$",
+    flags=re.MULTILINE,
+)
+
+EDITORIAL_NOTE_RE = re.compile(
+    r"\((?:В редакции|Дополнение частью|"
+    r"Введен|Введена|Введено)\b[^)]*\)",
+)
+
+MARKDOWN_RE = re.compile(r"\*\*|__")
+
+
+def prepare_search_text(text: str) -> str:
+    """Удаляет служебный шум перед векторизацией."""
+
+    text = METADATA_RE.sub("", text)
+
+    text = RAW_DOCUMENT_HEADER_RE.sub("", text)
+
+    text = CHAPTER_HEADER_RE.sub("", text)
+
+    text = EDITORIAL_NOTE_RE.sub("", text)
+
+    text = MARKDOWN_RE.sub("", text)
+
+    text = re.sub(r"\(КЛЮЧЕВАЯ для RAG\)", "", text)
+
+    text = re.sub(r"[ \t]+", " ", text)
+
+    text = re.sub(r"\n{2,}", "\n", text)
+
+    return text.strip()
+
 
 def split_long_block(text, render, target=TARGET_TOKENS, limit=MAX_CHUNK_TOKENS, level=0):
     """Аварийное деление: абзацы → предложения → слова с бинарным поиском."""
@@ -232,6 +278,13 @@ async def fill_chunks_table(folder_path: Path) -> list[Chunk]:
                 if token_count > MAX_CHUNK_TOKENS:
                     raise ValueError(f"Чанк {token_count} > {MAX_CHUNK_TOKENS}: {chunk_text[:160]!r}")
 
-            embeddings = embed_texts(document_chunks)
-            result.extend(Chunk(text=text, embedding=embedding) for text, embedding in zip(document_chunks, embeddings))
+            search_texts = [
+                prepare_search_text(text)
+                for text in document_chunks
+            ]
+
+            embeddings = embed_texts(search_texts)
+
+            result.extend(Chunk(text=text, search_text=search_text, embedding=embedding) for text, search_text,
+                          embedding in zip(document_chunks, search_texts, embeddings, strict=True))
     return result
