@@ -152,7 +152,6 @@ async def message_analyze(event: MessageCreated,
         format=TextFormat.MARKDOWN)).message
 
     answer_list = await get_text_analysis(text=text)
-    logger.info(text)
     if not answer_list:
         await ai_answer.edit(text="Пожалуйста, попробуйте позже.")
         logger.error(f"Ошибка обработки сообщения: {text}")
