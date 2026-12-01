@@ -5,7 +5,7 @@ from maxapi.exceptions import MaxApiError
 
 from app.schemas import BotChannelInfo
 from app.settings import settings, logger, MOSCOW_TZ
-from app.functions import load_data
+from app.ai.functions import load_data
 from app.bot.states import NavigateStates, AnalyzeStates
 from app.bot.functions import (
     safe_send_document,
@@ -17,7 +17,7 @@ from app.bot.functions import (
     get_channel_title,
     resolve_channel)
 from app.bot.keyboards import option_user_choice, option_user_go_back, option_user_choose_time_interval
-from app.ai.functions.ad_analysis import analyze_text
+from app.functions import get_text_analysis
 from app.bot.schemas import BotPermissions, DateValidation
 from maxapi import Router, F
 from maxapi.context.base import BaseContext
@@ -151,7 +151,7 @@ async def message_analyze(event: MessageCreated,
         "*Искусственный интеллект обрабатывает ваш запрос..*",
         format=TextFormat.MARKDOWN)).message
 
-    answer_list = await analyze_text(text=text, temperature=0.4)
+    answer_list = await get_text_analysis(text=text)
     logger.info(text)
     if not answer_list:
         await ai_answer.edit(text="Пожалуйста, попробуйте позже.")
