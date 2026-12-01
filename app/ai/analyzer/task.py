@@ -1,7 +1,6 @@
-import asyncio
 import time
 from typing import Final
-from app.ai.clients.sub_model import client
+from app.ai.clients.main_model import client
 from app.settings import logger
 from app.ai.schemas import AiClientSendRequestResponse
 from app.ai.analyzer.functions import save_analysis_log, normalize_answers
