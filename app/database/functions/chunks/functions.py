@@ -79,7 +79,7 @@ async def init_chunks(conn) -> None:
         CREATE TABLE IF NOT EXISTS chunks (
             id INTEGER PRIMARY KEY,
             text TEXT NOT NULL,
-            search_text TEXT NOT NULL,
+            normative_name TEXT NOT NULL,
             embedding BLOB NOT NULL
         )
     """)
@@ -89,11 +89,11 @@ async def init_chunks(conn) -> None:
         rows: list[Chunk] = await fill_chunks_table(settings.docs_dir)
 
         conn.executemany(
-            "INSERT INTO chunks (text, search_text, embedding) VALUES (?, ?, ?)",
+            "INSERT INTO chunks (text, normative_name, embedding) VALUES (?, ?, ?)",
             [
                 (
                     row.text,
-                    row.search_text,
+                    row.normative_name,
                     row.embedding.astype(np.float32).tobytes(),
                 )
                 for row in rows
@@ -106,11 +106,11 @@ async def init_chunks(conn) -> None:
         Chunk(
             id=id_,
             text=text,
-            search_text=search_text,
+            normative_name=normative_name,
             embedding=np.frombuffer(blob, dtype=np.float32),
         )
-        for id_, text, search_text, blob in conn.execute(
-            "SELECT id, text, search_text, embedding FROM chunks"
+        for id_, text, normative_name, blob in conn.execute(
+            "SELECT id, text, normative_name, embedding FROM chunks"
         )
     ]
 

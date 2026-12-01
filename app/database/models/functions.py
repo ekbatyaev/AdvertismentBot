@@ -74,7 +74,7 @@ def rerank_results(
 
     # 1. Формируем пары query + document.
     pairs = [
-        (query, chunks[idx].search_text)
+        (query, chunks[idx].text)
         for idx in founded
     ]
 

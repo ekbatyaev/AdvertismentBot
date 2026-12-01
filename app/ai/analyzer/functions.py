@@ -1,5 +1,5 @@
 from app.settings import settings, logger, MOSCOW_TZ
-from app.functions import load_data, save_data
+from app.ai.functions import load_data, save_data
 from pathlib import Path
 import datetime
 from typing import Any

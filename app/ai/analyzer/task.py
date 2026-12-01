@@ -131,12 +131,3 @@ async def analyze_text(text: str, reference: str, temperature: float = None) -> 
     await save_analysis_log(text, answers, input_tokens, output_tokens, response_time_ms, error)
 
     return answers
-
-
-if __name__ == "__main__":
-    async def main():
-        single = await analyze_text(text="Наши конкуренты полное говно",
-                                    reference="",
-                                    temperature=0.0)
-        print(single)
-    asyncio.run(main())

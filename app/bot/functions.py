@@ -5,7 +5,7 @@ from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 from app.settings import logger, MOSCOW_TZ
 from app.bot.config import bot
-from app.ai.functions.ad_analysis import analyze_text
+from app.functions import get_text_analysis
 from maxapi.types import InputMedia, InputMediaBuffer
 from maxapi.exceptions.max import MaxApiError, MaxConnection, MaxUploadFileFailed
 from maxapi.enums.upload_type import UploadType
@@ -324,7 +324,7 @@ async def send_analysis(
         if not post_text:
             continue
 
-        answer_list = await analyze_text(text=post_text, temperature=0.4)
+        answer_list = await get_text_analysis(text=post_text)
 
         if answer_list:
             violations_flag = any(

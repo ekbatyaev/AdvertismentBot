@@ -1,33 +1,62 @@
-import json
-import os
-import tempfile
-from pathlib import Path
+from app.ai.clients.errors import LLMRequestError
+from app.ai.transformator.task import create_database_queries
+from app.ai.analyzer.task import analyze_text
+from app.database.functions.chunks.functions import search
+from app.database.schemas import SearchResult
+from app.settings import logger
+import asyncio
 
 
-# Загрузка данных
-
-async def load_data(data_file):
+async def vector_database_law_search(text: str) -> list[SearchResult]:
+    """
+    Находит выдержки из базы знаний и собирает их в контекст для промпта.
+    При ошибке поиска возвращает пустую строку — анализ продолжается без контекста.
+    """
     try:
-        with open(data_file, 'r', encoding='utf-8') as file:
-            return json.load(file)
-    except FileNotFoundError:
+        founded_chunks: list[SearchResult] = await asyncio.to_thread(
+            search, text, 3, 50, 0.5)
+    except Exception as e:
+        logger.warning(
+            f"Поиск по базе знаний не удался, анализ без контекста: {e}")
         return []
 
+    unique: list[SearchResult] = []
+    seen: set[str] = set()
+    for cell in founded_chunks:
+        if cell.chunk.text in seen:
+            continue
+        seen.add(cell.chunk.text)
+        unique.append(cell)
 
-# Сохранение данных
+    logger.info(
+        f"Найдено выдержек в базе знаний: {len(unique)} ")
+    return unique
 
-async def save_data(data_file, data):
-    """Атомарно сохраняет JSON: файл либо старый целиком, либо новый целиком."""
-    data_file = Path(data_file)
-    fd, tmp_path = tempfile.mkstemp(
-        dir=data_file.parent, prefix=f".{
-            data_file.name}.", suffix=".tmp")
+
+async def get_text_analysis(text) -> list[dict]:
+    # Обращение в локальную ллм
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as file:
-            json.dump(data, file, ensure_ascii=False, indent=4)
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(tmp_path, data_file)
-    except BaseException:
-        Path(tmp_path).unlink(missing_ok=True)
-        raise
+        queries: list[str] = await create_database_queries(text=text, temperature=0.0)
+    except LLMRequestError as e:
+        logger.warning(f"Модель для обработки текстового запроса не работает: {e}")
+        queries = [text]
+
+    # Поиск в бд
+    list_reference_info = await asyncio.gather(*(vector_database_law_search(query) for query in queries))
+
+    unique_references = list(dict.fromkeys(
+        cell.chunk.text
+        for group in list_reference_info
+        for cell in group
+    ))
+
+    reference_information = "\n\n".join(
+        f"[Выдержка {i}]\n{
+            reference}"
+        for i, reference in enumerate(unique_references, start=1)
+    )
+    # Анализ текстов
+    answers: list[dict] = await analyze_text(text=text,
+                                             reference=reference_information,
+                                             temperature=0.2)
+    return answers

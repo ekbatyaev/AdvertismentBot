@@ -7,8 +7,8 @@ class Chunk(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     id: Optional[int] = None
 
+    normative_name: str
     text: str
-    search_text: str
 
     embedding: np.ndarray = Field(exclude=True)
 
