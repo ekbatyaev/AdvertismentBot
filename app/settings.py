@@ -51,7 +51,7 @@ class Settings(BaseSettings):
 
     sub_model_base_url: str
     sub_model_api_key: str = Field(repr=False, exclude=True)
-    sub_model_name: str = "gemma-3-1b"
+    sub_model_name: str = "qwen-3-4b"
 
 
 settings = Settings()
