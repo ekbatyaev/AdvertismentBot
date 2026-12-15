@@ -49,10 +49,6 @@ class Settings(BaseSettings):
 
     database_path: Path = BASE_DIR / "app" / "database/data/bot.db"
 
-    sub_model_base_url: str
-    sub_model_api_key: str = Field(repr=False, exclude=True)
-    sub_model_name: str = "qwen-3-4b"
-
 
 settings = Settings()
 

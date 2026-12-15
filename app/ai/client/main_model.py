@@ -1,9 +1,9 @@
 import asyncio
 from app.ai.schemas import AiClientSendRequestResponse
 from app.settings import settings, logger
-from app.ai.clients.errors import (LLMRequestError,
-                                   LLMResponseParseError, LLMBadResponseError)
-from app.ai.clients.functions import extract_json
+from app.ai.client.errors import (LLMRequestError,
+                                  LLMResponseParseError, LLMBadResponseError)
+from app.ai.client.functions import extract_json
 from dataclasses import dataclass
 from typing import Any, Optional
 from openai import (
@@ -20,7 +20,7 @@ class LLMClient:
     api_base: str = settings.llm_base_url
     api_key: str = settings.llm_api_key
     model_name: str = settings.llm_model_name
-    max_tokens: int = 30000
+    max_tokens: int = 40000
     temperature: float = 0.4
     request_timeout: float = 100.0
     max_retries: int = 3
@@ -56,6 +56,7 @@ class LLMClient:
             api_key=self.api_key,
             base_url=self.api_base,
             timeout=self.request_timeout,
+            max_retries=0
         ) as async_http_client:
             for attempt in range(1, self.max_retries + 1):
                 try:
@@ -121,7 +122,6 @@ client = LLMClient()
 
 
 if __name__ == "__main__":
-
     async def main() -> None:
         result = await client.send_request(
             user_content=[{"type": "input_text",

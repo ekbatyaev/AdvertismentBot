@@ -1,4 +1,4 @@
-from app.ai.clients.errors import LLMRequestError
+from app.ai.client.errors import LLMRequestError
 from app.ai.transformator.task import create_database_queries
 from app.ai.analyzer.task import analyze_text
 from app.database.functions.chunks.functions import search

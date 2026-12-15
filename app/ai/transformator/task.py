@@ -1,24 +1,27 @@
 import time
 from typing import Final
-from app.ai.clients.sub_model import client
+from app.ai.client.main_model import client
 from app.ai.schemas import AiClientSendRequestResponse
 from app.settings import logger
-import asyncio
 
 
-JSON_SCHEMA: Final[dict] = {
-    "type": "object",
-    "properties": {
-        "queries": {
-            "type": "array",
-            "items": {
-                "type": "string",
+GUIDED_JSON: Final[dict] = {
+    "name": "message_database_law_review",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "queries": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                },
+                "maxItems": 8,
             },
-            "maxItems": 8,
         },
-    },
-    "required": ["queries"],
-    "additionalProperties": False,
+        "required": ["queries"],
+        "additionalProperties": False
+    }
 }
 
 
@@ -153,10 +156,23 @@ async def create_database_queries(text: str, temperature: float = None) -> list[
     error: str | None = None
 
     try:
+
+        user_content = [
+            {
+                "type": "input_text",
+                "text": (
+                    "Проанализируй рекламное сообщение: "
+                    f"«{text}» "
+                    "Определи юридически значимые утверждения публикации и подобери запросы для поиска применимых"
+                    " правовых норм."
+                )
+            }
+        ]
+
         request_result: AiClientSendRequestResponse = await client.send_request(
-            user_content=text,
+            user_content=user_content,
             system_prompt=SYSTEM_PROMPT,
-            guided_json=JSON_SCHEMA,
+            guided_json=GUIDED_JSON,
             temperature=temperature
         )
         search_queries = request_result.result.get("queries", [])

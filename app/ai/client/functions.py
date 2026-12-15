@@ -1,7 +1,7 @@
 import re
 import json
 from typing import Any
-from app.ai.clients.errors import LLMResponseParseError
+from app.ai.client.errors import LLMResponseParseError
 
 _CODE_FENCE_RE = re.compile(
     r"^```(?:json)?\s*|\s*```$",
