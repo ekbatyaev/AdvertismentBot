@@ -20,7 +20,7 @@ SEED_CHANNELS: tuple[BotChannelInfo, ...] = (
 
 
 def normalize_channel_link(link: str) -> str:
-    """Приводит ссылку на канал к виду https://<host>/<alias> без хвостового слэша."""
+    """Приводит ссылку к HTTPS, убирает префикс www, конечные слэши, параметры и фрагмент."""
     value = (link or "").strip()
     if not value:
         return ""
@@ -37,7 +37,7 @@ def normalize_channel_link(link: str) -> str:
 
 
 def channel_alias(link: str) -> str:
-    """Последний сегмент ссылки: алиас канала или его числовой id."""
+    """Возвращает последний сегмент нормализованной ссылки или пустую строку при пустом вводе."""
     normalized = normalize_channel_link(link)
     if not normalized:
         return ""
@@ -45,7 +45,10 @@ def channel_alias(link: str) -> str:
 
 
 def chat_id_from_link(link: str) -> int | None:
-    """Числовой id канала из ссылки. Id каналов MAX отрицательные."""
+    """
+    Извлекает числовой chat_id из ссылки и меняет знак положительного идентификатора на минус.
+    Возвращает None, если последний сегмент ссылки не является целым числом.
+    """
     alias = channel_alias(link)
     if not re.fullmatch(r"-?\d+", alias):
         return None
@@ -54,7 +57,7 @@ def chat_id_from_link(link: str) -> int | None:
 
 
 def is_channel_link(link: str) -> bool:
-    """Ссылка вида https://max.ru/<alias> или https://web.max.ru/<id>."""
+    """Проверяет, что ссылка ведёт на домен max.ru или web.max.ru и содержит один сегмент пути допустимого формата."""
     normalized = normalize_channel_link(link)
     if not normalized:
         return False
@@ -65,10 +68,12 @@ def is_channel_link(link: str) -> bool:
 
 
 def _channel_from_row(row: sqlite3.Row) -> BotChannelInfo:
+    """Преобразует строку SQLite в модель BotChannelInfo с валидацией полей."""
     return BotChannelInfo.model_validate(dict(row))
 
 
 def _select_channel(connection: sqlite3.Connection, chat_id: int) -> sqlite3.Row | None:
+    """Возвращает строку из таблицы channelInfo по chat_id или None, если записи нет."""
     return connection.execute(
         "SELECT chat_id, title, link, description, is_public "
         "FROM channelInfo WHERE chat_id = ?",
@@ -77,6 +82,10 @@ def _select_channel(connection: sqlite3.Connection, chat_id: int) -> sqlite3.Row
 
 
 async def get_channel_by_chat_id(chat_id: int) -> BotChannelInfo | None:
+    """
+    Ищет канал в SQLite по chat_id и возвращает модель BotChannelInfo.
+    При отсутствии записи или ошибке SQLite возвращает None.
+    """
     try:
         with closing(sqlite3.connect(settings.database_path)) as connection:
             connection.row_factory = sqlite3.Row
@@ -90,6 +99,10 @@ async def get_channel_by_chat_id(chat_id: int) -> BotChannelInfo | None:
 
 
 async def get_channel_by_link(link: str) -> BotChannelInfo | None:
+    """
+    Ищет канал в SQLite по последнему сегменту ссылки без учёта домена и регистра.
+    Возвращает BotChannelInfo при совпадении или None при отсутствии записи либо ошибке SQLite.
+    """
     key = channel_alias(link).lower()
     if not key:
         return None
@@ -111,6 +124,10 @@ async def get_channel_by_link(link: str) -> BotChannelInfo | None:
 
 
 async def delete_channel_info(chat_id: int) -> bool:
+    """
+    Удаляет запись о канале по chat_id и возвращает True при успешном удалении.
+    При отсутствии записи или ошибке SQLite возвращает False.
+    """
     try:
         with closing(sqlite3.connect(settings.database_path)) as connection:
             with connection:
@@ -135,6 +152,10 @@ async def delete_channel_info(chat_id: int) -> bool:
 
 
 async def add_channel_info(chat_info: BotChannelInfo) -> bool:
+    """
+    Добавляет запись о канале или обновляет существующую по chat_id.
+    Возвращает True при успешном сохранении и False при ошибке SQLite.
+    """
     try:
         with closing(sqlite3.connect(settings.database_path)) as connection:
             with connection:
@@ -170,6 +191,10 @@ async def add_channel_info(chat_info: BotChannelInfo) -> bool:
 
 
 async def init_channel_info(conn: sqlite3.Connection) -> None:
+    """
+    Создаёт таблицу channelInfo и уникальный индекс для непустых NOT NULL ссылок.
+    Добавляет начальные записи о каналах, пропуская конфликты с существующими записями.
+    """
     # Создание таблицы данных о каналах
     conn.execute(
         "CREATE TABLE IF NOT EXISTS channelInfo (chat_id INTEGER PRIMARY KEY, "

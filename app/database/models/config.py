@@ -27,7 +27,10 @@ RERANKER_THREADS = 4
 
 
 def load_embedding_model() -> None:
-    """Блокирующая загрузка embedding-модели (диск/CPU)."""
+    """
+    Загружает ONNX-модель эмбеддингов для CPU и определяет размерность её выхода.
+    Настраивает отдельные токенизаторы для подсчёта токенов и построения эмбеддингов.
+    """
     global embedding_model, embedding_tokenizer, \
         embedding_dim, embedding_counting_tokenizer
 
@@ -59,8 +62,10 @@ def load_embedding_model() -> None:
 
 
 def load_reranker_model() -> None:
-    """Вызывать один раз при старте приложения."""
-
+    """
+    Загружает ONNX-реранкер для CPU и настраивает усечение текста в токенизаторе.
+    Сохраняет идентификатор PAD-токена и имена входов модели.
+    """
     global reranker_model, reranker_tokenizer
     global reranker_input_names, reranker_pad_id
 
@@ -144,5 +149,6 @@ def load_reranker_model() -> None:
 
 
 def load_models() -> None:
+    """Последовательно загружает модель эмбеддингов и реранкер."""
     load_embedding_model()
     load_reranker_model()

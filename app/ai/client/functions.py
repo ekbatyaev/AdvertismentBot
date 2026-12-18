@@ -10,8 +10,9 @@ _CODE_FENCE_RE = re.compile(
 
 def extract_json(content: str) -> Any:
     """
-    Достаёт JSON из ответа модели, даже если он обёрнут в markdown-разметку
-    (```json ... ```) или окружён лишним текстом.
+    Разбирает JSON из ответа модели, предварительно убрав Markdown-ограждение.
+    Если ответ целиком не разбирается, пытается извлечь JSON-объект из окружающего текста.
+    При неудаче выбрасывает LLMResponseParseError.
     """
     cleaned = content.strip()
 

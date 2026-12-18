@@ -1,10 +1,9 @@
 from maxapi.types import CallbackButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
-# Клавиатуры бота
-
 
 def option_user_choice():
+    """Возвращает клавиатуру с выбором проверки сообщения или канала MAX."""
     keyboard_builder = InlineKeyboardBuilder()
     keyboard_builder.row(
         CallbackButton(
@@ -18,6 +17,7 @@ def option_user_choice():
 
 
 def option_user_go_back():
+    """Возвращает клавиатуру с кнопкой «Вернуться назад»."""
     keyboard_builder = InlineKeyboardBuilder()
     keyboard_builder.row(
         CallbackButton(
@@ -27,6 +27,7 @@ def option_user_go_back():
 
 
 def option_user_choose_time_interval():
+    """Возвращает клавиатуру для выбора всех постов, готового периода или ручного ввода дат."""
     keyboard_builder = InlineKeyboardBuilder()
     keyboard_builder.row(
         CallbackButton(

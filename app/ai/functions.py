@@ -4,9 +4,11 @@ import tempfile
 import os
 
 
-# Загрузка данных
-
 async def load_data(data_file):
+    """
+    Загружает данные из JSON-файла в UTF-8.
+    Возвращает пустой список, если файл отсутствует.
+    """
     try:
         with open(data_file, 'r', encoding='utf-8') as file:
             return json.load(file)
@@ -14,10 +16,11 @@ async def load_data(data_file):
         return []
 
 
-# Сохранение данных
-
 async def save_data(data_file, data):
-    """Атомарно сохраняет JSON: файл либо старый целиком, либо новый целиком."""
+    """
+    Записывает данные во временный JSON-файл и атомарно заменяет им целевой файл.
+    При ошибке удаляет временный файл и повторно возбуждает исключение.
+    """
     data_file = Path(data_file)
     fd, tmp_path = tempfile.mkstemp(
         dir=data_file.parent, prefix=f".{

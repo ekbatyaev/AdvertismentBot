@@ -9,8 +9,8 @@ import asyncio
 
 async def vector_database_law_search(text: str) -> list[SearchResult]:
     """
-    Находит выдержки из базы знаний и собирает их в контекст для промпта.
-    При ошибке поиска возвращает пустую строку — анализ продолжается без контекста.
+    Ищет правовые выдержки в векторной базе знаний и устраняя найденные дубликаты.
+    При ошибке поиска возвращает пустой список.
     """
     try:
         founded_chunks: list[SearchResult] = await asyncio.to_thread(
@@ -34,7 +34,11 @@ async def vector_database_law_search(text: str) -> list[SearchResult]:
 
 
 async def get_text_analysis(text) -> list[dict]:
-    # Обращение в локальную ллм
+    """
+    Формирует поисковые запросы по рекламному тексту и параллельно ищет правовые выдержки.
+    При ошибке LLMRequestError использует исходный текст как поисковый запрос.
+    Объединяет уникальные выдержки и возвращает результаты анализа текста с их учётом.
+    """
     try:
         queries: list[str] = await create_database_queries(text=text, temperature=0.0)
     except LLMRequestError as e:

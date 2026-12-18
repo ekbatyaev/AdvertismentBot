@@ -20,7 +20,7 @@ class LLMClient:
     api_base: str = settings.llm_base_url
     api_key: str = settings.llm_api_key
     model_name: str = settings.llm_model_name
-    max_tokens: int = 40000
+    max_tokens: int = 100000
     temperature: float = 0.4
     request_timeout: float = 100.0
     max_retries: int = 3
@@ -34,14 +34,9 @@ class LLMClient:
         temperature: Optional[float] = None
     ) -> AiClientSendRequestResponse:
         """
-        Отправляет запрос в LLM (Yandex Cloud, Responses API) с retry-логикой
-        и обработкой ошибок.
-
-        user_content: строка или список content-блоков (input_text/input_image и т.д.)
-        guided_json: JSON-схема для structured output (опционально)
-        system_prompt: переопределить системный промпт по умолчанию (опционально)
-
-        Возвращает распарсенный JSON-объект из output_text ответа модели.
+        Отправляет запрос к модели через Responses API с опциональной JSON-схемой.
+        При успехе возвращает разобранный JSON и количество входных и выходных токенов.
+        Повторяет запрос при ошибках API или ответа и возбуждает LLMRequestError после исчерпания попыток.
         """
 
         text_format = (

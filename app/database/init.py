@@ -5,6 +5,10 @@ import sqlite3
 
 
 async def init_database() -> None:
+    """
+    Создаёт каталог для базы SQLite и инициализирует таблицы каналов и чанков для векторного поиска.
+    Фиксирует изменения при успешной инициализации и закрывает соединение даже при ошибке.
+    """
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(settings.database_path)
 

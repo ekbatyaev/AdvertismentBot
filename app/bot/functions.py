@@ -28,13 +28,16 @@ from maxapi.types.message import Message
 from maxapi.utils.time import to_ms
 
 PAGE_LIMIT_MAX = 100
+
 _PARSER_SEMAPHORE = asyncio.Semaphore(4)
 _DOC_CREATION_SEMAPHORE = asyncio.Semaphore(4)
 
-# Безопасная отправка документа
-
 
 async def check_bot_channel_permissions(chat_id: int) -> BotPermissions:
+    """
+    Проверяет, является ли бот администратором канала и может ли читать все сообщения.
+    Возвращает результат проверки с пояснением.
+    """
     try:
         bot_info = await bot.get_me_from_chat(chat_id)
     except MaxApiError:
@@ -53,10 +56,9 @@ async def check_bot_channel_permissions(chat_id: int) -> BotPermissions:
 
 
 async def resolve_channel(link: str) -> int | None:
-    """Ссылка на канал -> chat_id.
-
-    Сначала смотрим в сохранённые каналы, затем пытаемся вытащить id из самой
-    ссылки и только потом идём в API устаревшим get_chat_by_link.
+    """
+    Определяет идентификатор канала по ссылке через БД, разбор ссылки или API.
+    Возвращает None, если идентификатор определить не удалось.
     """
     channel = await get_channel_by_link(link)
     if channel is not None:
@@ -80,7 +82,10 @@ async def resolve_channel(link: str) -> int | None:
 
 
 async def get_channel_title(chat_id: int, fallback: str) -> str:
-    """Название канала для отчёта. Если API недоступно — запасной вариант."""
+    """
+    Получает название канала по его идентификатору.
+    Возвращает запасное значение, если название пустое или API вернул ошибку.
+    """
     try:
         chat = await bot.get_chat_by_id(chat_id)
     except (ValueError, MaxApiError) as e:
@@ -90,6 +95,10 @@ async def get_channel_title(chat_id: int, fallback: str) -> str:
 
 
 async def send_welcome(event, chat_id: int, user, context: BaseContext):
+    """
+    Отправляет приветствие с главным меню и сохраняет идентификатор сообщения в контексте.
+    Переводит диалог в состояние выбора действия.
+    """
     username = user.username or user.first_name
     welcome_message = await event.bot.send_message(
         chat_id=chat_id,
@@ -111,9 +120,9 @@ async def get_channel_messages(
     start: datetime | None = None,
     end: datetime | None = None,
 ) -> list[Message]:
-    """Сообщения канала за [start, end] от старых к новым.
-
-    start=None — с начала истории, end=None — до текущего момента.
+    """
+    Постранично загружает сообщения канала за указанный период.
+    Удаляет дубликаты и возвращает сообщения от старых к новым.
     """
     start_ms = to_ms(start) if start else None
     end_ms = to_ms(end) if end else None
@@ -162,7 +171,10 @@ async def get_channel_messages(
 
 async def run_channel_analysis(message: Message, context: BaseContext,
                                chat_id: int, start_date, end_date):
-    """Общий хвост: запуск анализа, вывод ошибок, возврат в меню."""
+    """
+    Загружает посты канала за выбранный период и запускает анализ с отправкой отчёта.
+    Сообщает об ошибке, если отчёт не отправлен, и возвращает пользователя в главное меню.
+    """
     data = await context.get_data()
     channel_chat_id = data.get("channel_chat_id")
     channel_name = data.get("channel_name")
@@ -189,7 +201,7 @@ async def run_channel_analysis(message: Message, context: BaseContext,
 
 
 async def edit_last_message(context: BaseContext, **kwargs):
-    """Редактирует сообщение, ID которого сохранён в FSM."""
+    """Редактирует сообщение по идентификатору, сохранённому в контексте диалога."""
     data = await context.get_data()
     mid = data.get("last_message_id")
     if mid:
@@ -198,6 +210,10 @@ async def edit_last_message(context: BaseContext, **kwargs):
 
 async def safe_send_document(document: InputMedia | InputMediaBuffer,
                              **kwargs):
+    """
+    Отправляет документ вложением к сообщению, повторяя попытку при ошибках API, загрузки или соединения.
+    При третьей неудаче пробрасывает исключение.
+    """
     for attempt in range(3):
         try:
             return await bot.send_message(
@@ -212,9 +228,11 @@ async def safe_send_document(document: InputMedia | InputMediaBuffer,
             await asyncio.sleep(2)
 
 
-# Проверка валидности даты
-
 async def validate_date_pair(date_string: str) -> DateValidation:
+    """
+    Проверяет формат, календарную корректность и порядок двух дат.
+    Отклоняет даты в будущем по московскому времени и возвращает статус проверки с пояснением.
+    """
     base_pattern = r'^(\d{2})\.(\d{2})\.(\d{4}) (\d{2})\.(\d{2})\.(\d{4})$'
     match = re.match(base_pattern, date_string)
 
@@ -309,7 +327,10 @@ async def validate_date_pair(date_string: str) -> DateValidation:
 
 async def send_analysis(
         messages: list[Message], channel_name: str, chat_id: int) -> SendAnalysis:
-
+    """
+    Анализирует текстовые посты канала и отправляет Excel-отчёт с результатами.
+    Возвращает статус отправки или сообщает, что список сообщений пуст.
+    """
     if not messages:
         logger.warning("Сообщений за указанный период анализа канала нет.")
         return SendAnalysis(

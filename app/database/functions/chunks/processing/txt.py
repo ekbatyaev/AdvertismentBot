@@ -25,7 +25,10 @@ MAX_CHUNK_TOKENS = min(450, MAX_TOKENS_LENGTH)
 
 
 def split_long_block(text, render, target=TARGET_TOKENS, limit=MAX_CHUNK_TOKENS, level=0):
-    """Аварийное деление: абзацы → предложения → слова с бинарным поиском."""
+    """
+    Делит длинный блок по абзацам, затем по предложениям и при необходимости по словам.
+    Проверяет длину каждого фрагмента в токенах с учётом добавляемого контекста.
+    """
     target = min(limit, max(target, count_tokens(render("")) + 1))
     if count_tokens(render(text)) <= target:
         return [text]
@@ -86,8 +89,15 @@ def split_long_block(text, render, target=TARGET_TOKENS, limit=MAX_CHUNK_TOKENS,
 
 
 def pack_blocks(blocks: list[LegalBlock]) -> list[str]:
-    """Добавляет контекст и объединяет соседние пункты до целевого размера."""
+    """
+    Объединяет соседние правовые блоки с общим контекстом до целевого размера чанка.
+    Добавляет заголовки и делит слишком длинные блоки.
+    """
     def render(block, text):
+        """
+        Собирает текст чанка из заголовков, родительского контекста и текста блока.
+        Сокращает контекст, если заголовок занимает слишком много токенов.
+        """
         context = block.context
         header = "\n".join(
             x for x in [block.document_title, block.article_title, *context] if x
@@ -109,6 +119,10 @@ def pack_blocks(blocks: list[LegalBlock]) -> list[str]:
         ).strip()
 
     def emit(group):
+        """
+        Преобразует группу блоков в чанки.
+        Если группа превышает целевой размер, обрабатывает блоки отдельно и делит слишком длинные.
+        """
         rendered = render(group[0], "\n".join(block.text for block in group))
         if count_tokens(rendered) <= TARGET_TOKENS:
             return [rendered]
@@ -136,7 +150,10 @@ def pack_blocks(blocks: list[LegalBlock]) -> list[str]:
 
 
 def split_article(section: str, document_title: str) -> list[LegalBlock]:
-    """Разбирает статью в дерево и передаёт родительские нормы в листья."""
+    """
+    Разбирает статью на части, пункты и подпункты.
+    Возвращает конечные блоки с заголовками документа и статьи и текстом родительских норм.
+    """
     lines = [line.strip() for line in section.splitlines() if line.strip()]
     article_index = next(
         (i for i, line in enumerate(lines) if re.match(r"^Статья\s+", line)), None
@@ -175,6 +192,7 @@ def split_article(section: str, document_title: str) -> list[LegalBlock]:
     blocks = []
 
     def visit(node, ancestors):
+        """Обходит дерево статьи и добавляет конечные узлы в список блоков вместе с текстом их предков."""
         if node[2]:
             for child in node[2]:
                 visit(child, ancestors + ((node[0],) if node[0] else ()))
@@ -188,6 +206,7 @@ def split_article(section: str, document_title: str) -> list[LegalBlock]:
 
 
 def clean_text(text: str) -> str:
+    """Нормализует переносы строк и пробелы, убирает отступы по краям строк и лишние пустые строки."""
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)
@@ -195,6 +214,10 @@ def clean_text(text: str) -> str:
 
 
 async def process_txt_file(txt_file: Path) -> list[Chunk]:
+    """
+    Читает правовые документы из TXT-файла, разбивает их на чанки и проверяет лимит токенов.
+    Вычисляет эмбеддинги и возвращает чанки последнего обработанного документа.
+    """
     results = []
 
     text = clean_text(txt_file.read_text(encoding="utf-8"))

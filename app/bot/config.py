@@ -1,6 +1,5 @@
 from maxapi import Bot, Dispatcher
 from maxapi.context import SimpleEventIsolation
-
 from app.settings import settings
 
 # Инициализация бота

@@ -17,6 +17,10 @@ def search(
     count_rerank: int = 20,
     similarity: float = 0.45,
 ) -> list[SearchResult]:
+    """
+    Отбирает до count_rerank чанков с наибольшим сходством с запросом выше порога similarity.
+    Переранжирует кандидатов и возвращает до top_k результатов с оценками сходства и переранжирования.
+    """
 
     started = perf_counter()
 
@@ -72,6 +76,11 @@ def search(
 
 
 async def init_chunks(conn) -> None:
+    """
+    Создаёт таблицу chunks и заполняет её чанками из документов, если она пуста.
+    Загружает чанки и матрицу эмбеддингов в память для поиска.
+    Если база знаний пуста, возбуждает RuntimeError.
+    """
     global chunks, matrix
 
     # Создание таблицы чанков

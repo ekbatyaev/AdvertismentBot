@@ -5,6 +5,7 @@ from app.database.functions.chunks.processing.txt import process_txt_file
 
 
 async def fill_chunks_table(folder_path: Path) -> list[Chunk]:
+    """Обрабатывает XLSX- и TXT-файлы из указанной папки и возвращает общий список чанков."""
     chunks_list = []
     for xlsx_file in sorted(folder_path.glob("*.xlsx")):
         document_chunks: list[Chunk] = await process_xlsx_file(xlsx_file)

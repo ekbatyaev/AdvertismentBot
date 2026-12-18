@@ -14,7 +14,11 @@ event_router = Router(router_id="event")
 
 
 async def _save_channel(bot, chat_id: int) -> None:
-    """Забирает данные канала из API и сохраняет (или обновляет) их в БД."""
+    """
+    Получает сведения о канале через API и сохраняет или обновляет их в БД.
+    При ошибке получения данных записывает её в журнал.
+    """
+
     try:
         data = await bot.get_chat_by_id(chat_id)
         chat_info = BotChannelInfo(chat_id=data.chat_id, title=data.title, link=data.link,
@@ -32,6 +36,7 @@ async def _save_channel(bot, chat_id: int) -> None:
 
 @event_router.bot_added()
 async def process_bot_added(event: BotAdded):
+    """Сохраняет сведения о канале при добавлении в него бота."""
     if not event.is_channel:
         logger.info(f"Бот добавлен в чат {event.chat_id} — это не канал, пропускаем.")
         return
@@ -42,6 +47,7 @@ async def process_bot_added(event: BotAdded):
 
 @event_router.bot_removed()
 async def process_bot_removed(event: BotRemoved):
+    """Удаляет сведения о канале из БД при удалении из него бота."""
     if not event.is_channel:
         logger.info(f"Бот удалён из чата {event.chat_id} — это не канал, пропускаем.")
         return
@@ -52,7 +58,10 @@ async def process_bot_removed(event: BotRemoved):
 
 @event_router.bot_admin_permissions_changed()
 async def process_bot_admin_permissions_changed(event: BotAdminPermissionsChanged):
-    """Бот получил или потерял права администратора канала."""
+    """
+    Обновляет сведения о канале, если у бота есть права администратора.
+    Записывает предупреждение, если бот потерял эти права или у него отсутствует право читать все сообщения.
+    """
     if not event.is_channel:
         logger.info(
             f"Права бота изменились в чате {event.chat_id} — это не канал, пропускаем."

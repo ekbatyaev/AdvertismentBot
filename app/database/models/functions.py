@@ -6,14 +6,17 @@ import numpy as np
 
 
 def count_tokens(text: str) -> int:
-    """Сколько токенов займёт текст в модели (включая служебные <s> и </s>)."""
+    """Возвращает число токенов в тексте с учётом служебных токенов."""
     if config.embedding_counting_tokenizer is None:
         raise RuntimeError("Токенизатор не загружен, вызовите load_embedding_model()")
     return len(config.embedding_counting_tokenizer.encode(text).ids)
 
 
 def count_tokens_batch(texts: list[str]) -> list[int]:
-    """То же для списка текстов, быстрее чем по одному."""
+    """
+    Подсчитывает токены для списка текстов одним вызовом токенизатора.
+    Возвращает количества в порядке входных текстов.
+    """
     if config.embedding_counting_tokenizer is None:
         raise RuntimeError("Токенизатор не загружен, вызовите load_embedding_model()")
     return [len(e.ids) for e in config.embedding_counting_tokenizer.encode_batch(texts)]
@@ -21,9 +24,8 @@ def count_tokens_batch(texts: list[str]) -> list[int]:
 
 def embed_texts(texts: list[str], batch_size: int = config.EMBEDDING_BATCH_SIZE) -> np.ndarray:
     """
-    Векторизует список текстов.
-    Возвращает массив shape (len(texts), embedding_dim), float32,
-    каждый вектор нормализован (длина 1), поэтому сходство = скалярное произведение.
+    Вычисляет эмбеддинги текстов пакетами и нормализует каждый вектор.
+    Возвращает матрицу float32 с одним вектором на текст в исходном порядке.
     """
     if config.embedding_model is None or config.embedding_tokenizer is None:
         raise RuntimeError("Embedding-модель не загружена, вызовите load_embedding_model()")
@@ -52,7 +54,7 @@ def embed_texts(texts: list[str], batch_size: int = config.EMBEDDING_BATCH_SIZE)
 
 
 def embed_text(text: str) -> np.ndarray:
-    """Вектор одного текста, shape (embedding_dim,)."""
+    """Возвращает нормализованный вектор эмбеддинга для одного текста."""
     return embed_texts([text])[0]
 
 
@@ -63,6 +65,10 @@ def rerank_results(
     batch_size: int = config.RERANKER_BATCH_SIZE,
     max_batch_tokens: int = config.RERANKER_MAX_BATCH_TOKENS,
 ) -> list[tuple[int, float]]:
+    """
+    Оценивает релевантность найденных чанков запросу, группируя пары по длине для пакетной обработки.
+    Возвращает индексы чанков и оценки после сигмоиды в порядке убывания исходных оценок модели.
+    """
 
     if not founded:
         return []

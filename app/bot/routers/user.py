@@ -2,7 +2,6 @@ import asyncio
 from dateutil.relativedelta import relativedelta
 from datetime import datetime, timedelta
 from maxapi.exceptions import MaxApiError
-
 from app.schemas import BotChannelInfo
 from app.settings import settings, logger, MOSCOW_TZ
 from app.ai.functions import load_data
@@ -37,6 +36,10 @@ user_router = Router(router_id="user")
 
 @user_router.message_created(Command("secret_admin_statistics_request"))
 async def handle_admin_request(event: MessageCreated, context: BaseContext):
+    """
+    Отправляет сводку по запросам к модели за текущий месяц и файл журнала.
+    Если журнал пуст или отсутствует, сообщает, что запросов за месяц ещё не было.
+    """
     await asyncio.sleep(0.5)
     now = datetime.now(MOSCOW_TZ).replace(tzinfo=None)
     month = now.strftime("%B").lower()
@@ -78,17 +81,16 @@ async def handle_admin_request(event: MessageCreated, context: BaseContext):
         await asyncio.sleep(0.5)
         await event.message.answer("Отправить документ не удалось, попробуйте позже")
 
-# Нажатие кнопки «Начать» при первом запуске бота
-
 
 @user_router.bot_started()
 async def handle_bot_started(event: BotStarted, context: BaseContext):
+    """Отправляет приветствие при нажатии кнопки «Начать»."""
     await send_welcome(event, event.chat_id, event.user, context)
 
 
-# Команда /start, набранная вручную
 @user_router.message_created(CommandStart())
 async def handle_start_message(event: MessageCreated, context: BaseContext):
+    """Отправляет приветствие в ответ на команду /start."""
     await send_welcome(event, event.message.recipient.chat_id, event.message.sender, context)
 
 
@@ -96,6 +98,7 @@ async def handle_start_message(event: MessageCreated, context: BaseContext):
                              NavigateStates.option_user_choice)
 async def attention_message_to_user(
         event: MessageCreated, context: BaseContext):
+    """Просит выбрать пункт меню, если пользователь прислал текст."""
     await asyncio.sleep(0.5)
     await event.message.answer("Пожалуйста, выбери одну из опций выше.")
 
@@ -103,6 +106,7 @@ async def attention_message_to_user(
 @user_router.message_callback(F.callback.payload == 'message_check',
                               NavigateStates.option_user_choice)
 async def option_message_check(event: MessageCallback, context: BaseContext):
+    """Запрашивает текст сообщения и переводит бота в режим ожидания текста для анализа."""
     await asyncio.sleep(0.5)
     logger.info(
         f"Пользователь {
@@ -115,6 +119,7 @@ async def option_message_check(event: MessageCallback, context: BaseContext):
 @user_router.message_callback(F.callback.payload ==
                               'back', AnalyzeStates.message_analyze)
 async def back_to_previous(event: MessageCallback, context: BaseContext):
+    """Возвращает пользователя к приветствию и главному меню."""
     await asyncio.sleep(0.5)
     user = event.callback.user
     username = user.username or user.first_name
@@ -128,7 +133,11 @@ async def back_to_previous(event: MessageCallback, context: BaseContext):
 @user_router.message_created(AnalyzeStates.message_analyze)
 async def message_analyze(event: MessageCreated,
                           context: BaseContext):
-
+    """
+    Проверяет текст обычного или пересланного сообщения на нарушения рекламного законодательства.
+    Показывает результаты с возможными штрафами и рекомендациями, затем возвращает пользователя в главное меню.
+    Если текст отсутствует или анализ не удался, сообщает об этом пользователю.
+    """
     if event.message.link and event.message.link.type == "forward":
         text = event.message.link.message.text
     elif event.message.body:
@@ -201,6 +210,7 @@ async def message_analyze(event: MessageCreated,
 @user_router.message_callback(F.callback.payload == 'channel_check',
                               NavigateStates.option_user_choice)
 async def option_channel_check(event: MessageCallback, context: BaseContext):
+    """Запрашивает ссылку на канал MAX и переводит бота в режим ожидания ссылки."""
     await asyncio.sleep(0.5)
     logger.info(
         f"Пользователь {
@@ -214,6 +224,7 @@ async def option_channel_check(event: MessageCallback, context: BaseContext):
                               NavigateStates.get_channel_url,
                               NavigateStates.get_time_choice)
 async def back_to_previous(event: MessageCallback, context: BaseContext):
+    """Возвращает пользователя в главное меню из режима проверки канала."""
     await asyncio.sleep(0.5)
     await event.edit(text="Выбери дальнейшую опцию", attachments=[option_user_choice()])
     await context.set_state(NavigateStates.option_user_choice)
@@ -222,6 +233,10 @@ async def back_to_previous(event: MessageCallback, context: BaseContext):
 @user_router.message_created(F.message.body.text,
                              NavigateStates.get_channel_url)
 async def check_bot_rights(event: MessageCreated, context: BaseContext):
+    """
+    Проверяет ссылку на канал MAX и право бота читать его сообщения.
+    Если проверка проходит, сохраняет название и идентификатор канала в контексте и предлагает выбрать период анализа.
+    """
     await asyncio.sleep(0.5)
     link = normalize_channel_link(event.message.body.text)
     logger.info(link)
@@ -276,6 +291,7 @@ async def check_bot_rights(event: MessageCreated, context: BaseContext):
 @user_router.message_callback(F.callback.payload == 'all_posts',
                               NavigateStates.get_time_choice)
 async def get_all_timestamp(event: MessageCallback, context: BaseContext):
+    """Запускает анализ всех постов канала без ограничения по датам."""
     await asyncio.sleep(0.5)
     await event.edit(
         text=f"Ты выбрал анализ **всех постов** в канале. Он может занять **продолжительное время** ⏱️.",
@@ -290,6 +306,10 @@ async def get_all_timestamp(event: MessageCallback, context: BaseContext):
     {"week", "month", "year"}), NavigateStates.get_time_choice)
 async def get_exact_timestamp(event: MessageCallback,
                               context: BaseContext):
+    """
+    Вычисляет границы выбранного периода по московскому времени и
+    запускает анализ постов за последнюю неделю, месяц или год.
+    """
     await asyncio.sleep(0.5)
     period = event.callback.payload
     end_time = datetime.now(MOSCOW_TZ).replace(tzinfo=None)
@@ -317,6 +337,7 @@ async def get_exact_timestamp(event: MessageCallback,
                               'interval', NavigateStates.get_time_choice)
 async def get_timestamps_interval(
         event: MessageCallback, context: BaseContext):
+    """Запрашивает начальную и конечную даты в формате ДД.ММ.ГГГГ и переводит бота в режим ожидания дат."""
     await asyncio.sleep(0.5)
     await event.edit(
         text="Ты выбрал анализ постов **определенного временного промежутка**."
@@ -329,6 +350,7 @@ async def get_timestamps_interval(
 @user_router.message_callback(F.callback.payload ==
                               'back', NavigateStates.get_interval)
 async def back_to_time_choice(event: MessageCallback, context: BaseContext):
+    """Возвращает пользователя от ввода дат к выбору периода анализа."""
     await asyncio.sleep(0.5)
     await event.edit(text="Какой период постов нужно проверить?",
                      attachments=[option_user_choose_time_interval()])
@@ -337,6 +359,10 @@ async def back_to_time_choice(event: MessageCallback, context: BaseContext):
 
 @user_router.message_created(F.message.body.text, NavigateStates.get_interval)
 async def get_interval(event: MessageCreated, context: BaseContext):
+    """
+    Проверяет введённые даты и запускает анализ постов за указанный период.
+    Если даты не проходят проверку, сообщает причину.
+    """
     await asyncio.sleep(0.5)
     text = event.message.body.text
     validation_result: DateValidation = await validate_date_pair(text)
