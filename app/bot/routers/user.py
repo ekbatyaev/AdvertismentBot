@@ -199,7 +199,8 @@ async def message_analyze(event: MessageCreated,
 
         final_answer_to_user = f"Результаты анализа 🔍\n\nНарушения: {violation_status}\n\n{descriptions}"
         await ai_answer.edit(text=final_answer_to_user)
-    logger.info(final_answer_to_user)
+    logger.debug(final_answer_to_user)
+    logger.info("Обработка запроса пользователя завершена")
     await asyncio.sleep(0.5)
     last_message = await event.message.answer("Выбери дальнейшую опцию",
                                               attachments=[option_user_choice()])
@@ -239,7 +240,7 @@ async def check_bot_rights(event: MessageCreated, context: BaseContext):
     """
     await asyncio.sleep(0.5)
     link = normalize_channel_link(event.message.body.text)
-    logger.info(link)
+    logger.debug(link)
     if not is_channel_link(link):
         await asyncio.sleep(0.5)
         await event.message.answer("Пожалуйста, пришли мне "

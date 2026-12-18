@@ -62,12 +62,12 @@ async def resolve_channel(link: str) -> int | None:
     """
     channel = await get_channel_by_link(link)
     if channel is not None:
-        logger.info(f"Канал {channel_alias(link)} найден в БД: {channel.chat_id}")
+        logger.debug(f"Канал {channel_alias(link)} найден в БД: {channel.chat_id}")
         return channel.chat_id
 
     chat_id = chat_id_from_link(link)
     if chat_id is not None:
-        logger.info(f"Канал {channel_alias(link)} разобран как числовой id: {chat_id}")
+        logger.debug(f"Канал {channel_alias(link)} разобран как числовой id: {chat_id}")
         return chat_id
 
     try:
@@ -110,7 +110,7 @@ async def send_welcome(event, chat_id: int, user, context: BaseContext):
         attachments=[option_user_choice()],
         format=TextFormat.MARKDOWN,
     )
-    logger.info(f"Пользователь {user.user_id} начал беседу")
+    logger.info(f"Пользователь {user.user_id} начал диалог")
     await context.update_data(last_message_id=welcome_message.message.body.mid)
     await context.set_state(NavigateStates.option_user_choice)
 
@@ -479,4 +479,4 @@ async def send_analysis(
             analysis_sent_status=False,
             status_description="Ошибка отправки документа с анализом")
     finally:
-        logger.info(f"Обработано {len(datum)} из {len(messages)} постов")
+        logger.debug(f"Обработано {len(datum)} из {len(messages)} постов")

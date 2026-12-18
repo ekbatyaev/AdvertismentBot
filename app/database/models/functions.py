@@ -237,7 +237,7 @@ def rerank_results(
         else 0.0
     )
 
-    logger.info(
+    logger.debug(
         "RERANK DONE | pairs={} | batches={} | "
         "tokens_min={} | tokens_max={} | "
         "tokens_avg={:.1f} | "

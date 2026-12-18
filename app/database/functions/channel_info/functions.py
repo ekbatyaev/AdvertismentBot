@@ -173,7 +173,7 @@ async def add_channel_info(chat_info: BotChannelInfo) -> bool:
                         chat_info.is_public,
                     ),
                 )
-        logger.info(
+        logger.debug(
             f"Запись о канале: {chat_info.model_dump(exclude_none=True)} успешно сохранена."
         )
         return True

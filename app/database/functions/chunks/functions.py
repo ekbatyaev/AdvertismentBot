@@ -41,7 +41,7 @@ def search(
     if not emb_best:
         return []
 
-    logger.info(
+    logger.debug(
         "EMBEDDING SEARCH | candidates={} | "
         "score_max={:.4f} | score_min={:.4f} | "
         "elapsed={:.3f}s",
@@ -57,7 +57,7 @@ def search(
         emb_best,
     )[:top_k]
 
-    logger.info(
+    logger.debug(
         "SEARCH DONE | candidates={} | "
         "results={} | elapsed={:.3f}s",
         len(emb_best),

@@ -129,7 +129,7 @@ def load_reranker_model() -> None:
         for item in reranker_model.get_inputs()
     }
 
-    logger.info(
+    logger.debug(
         "RERANKER LOADED | batch_size={} | "
         "max_length={} | max_batch_tokens={} | "
         "threads={} | pad_id={}",
@@ -141,7 +141,7 @@ def load_reranker_model() -> None:
     )
 
     for item in reranker_model.get_inputs():
-        logger.info(
+        logger.debug(
             "RERANKER INPUT | name={} | shape={}",
             item.name,
             item.shape,

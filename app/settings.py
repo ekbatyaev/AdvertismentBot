@@ -11,14 +11,6 @@ LOG_DIR = BASE_DIR / "logs"
 
 MOSCOW_TZ = ZoneInfo("Europe/Moscow")
 
-logger.add(
-    LOG_DIR / "app.log",
-    rotation="00:00",
-    retention="14 days",
-    encoding="utf-8",
-    enqueue=True
-)
-
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -49,8 +41,21 @@ class Settings(BaseSettings):
 
     database_path: Path = BASE_DIR / "app" / "database/data/bot.db"
 
+    log_level: str = "DEBUG"
+
 
 settings = Settings()
+
+
+logger.add(
+    LOG_DIR / "app.log",
+    level=settings.log_level,
+    rotation="00:00",
+    retention="14 days",
+    encoding="utf-8",
+    enqueue=True
+)
+
 
 if __name__ == "__main__":
     print(settings.model_dump())

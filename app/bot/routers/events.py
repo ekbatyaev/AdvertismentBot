@@ -27,7 +27,7 @@ async def _save_channel(bot, chat_id: int) -> None:
         logger.exception(f"Ошибка, get_chat_by_id({chat_id}) failed: {e}")
         return
 
-    logger.info(
+    logger.debug(
         f"Информация о канале: {chat_info.model_dump(exclude_none=True)}"
     )
 
@@ -38,10 +38,10 @@ async def _save_channel(bot, chat_id: int) -> None:
 async def process_bot_added(event: BotAdded):
     """Сохраняет сведения о канале при добавлении в него бота."""
     if not event.is_channel:
-        logger.info(f"Бот добавлен в чат {event.chat_id} — это не канал, пропускаем.")
+        logger.debug(f"Бот добавлен в чат {event.chat_id} — это не канал, пропускаем.")
         return
 
-    logger.info(f"Бот добавлен в канал {event.chat_id}")
+    logger.debug(f"Бот добавлен в канал {event.chat_id}")
     await _save_channel(event.bot, event.chat_id)
 
 
@@ -49,10 +49,10 @@ async def process_bot_added(event: BotAdded):
 async def process_bot_removed(event: BotRemoved):
     """Удаляет сведения о канале из БД при удалении из него бота."""
     if not event.is_channel:
-        logger.info(f"Бот удалён из чата {event.chat_id} — это не канал, пропускаем.")
+        logger.debug(f"Бот удалён из чата {event.chat_id} — это не канал, пропускаем.")
         return
 
-    logger.info(f"Бот удалён из канала {event.chat_id}")
+    logger.debug(f"Бот удалён из канала {event.chat_id}")
     await delete_channel_info(event.chat_id)
 
 
@@ -63,7 +63,7 @@ async def process_bot_admin_permissions_changed(event: BotAdminPermissionsChange
     Записывает предупреждение, если бот потерял эти права или у него отсутствует право читать все сообщения.
     """
     if not event.is_channel:
-        logger.info(
+        logger.debug(
             f"Права бота изменились в чате {event.chat_id} — это не канал, пропускаем."
         )
         return
@@ -82,5 +82,5 @@ async def process_bot_admin_permissions_changed(event: BotAdminPermissionsChange
         )
 
     # Права выдали — сохраняем или обновляем данные канала.
-    logger.info(f"Бот получил права администратора канала {event.chat_id}")
+    logger.debug(f"Бот получил права администратора канала {event.chat_id}")
     await _save_channel(event.bot, event.chat_id)

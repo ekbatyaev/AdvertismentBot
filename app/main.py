@@ -14,7 +14,7 @@ async def main():
     """
     logger.info("Старт инициализации сервиса")
 
-    logger.info("Загрузка Embedding модели")
+    logger.info("Загрузка embedding и cross-encoder моделей")
 
     load_models()
 

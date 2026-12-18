@@ -187,5 +187,5 @@ async def create_database_queries(text: str, temperature: float = None) -> list[
         logger.exception(f"Ошибка при обработке запроса: {error}")
 
     response_time_ms = (time.perf_counter() - start_time) * 1000
-    logger.info(f"{response_time_ms}, {input_tokens}, {output_tokens}")
+    logger.debug(f"{response_time_ms}, {input_tokens}, {output_tokens}")
     return search_queries
