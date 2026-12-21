@@ -1,36 +1,9 @@
 from app.ai.client.errors import LLMRequestError
 from app.ai.transformator.task import create_database_queries
 from app.ai.analyzer.task import analyze_text
-from app.database.functions.chunks.functions import search
-from app.database.schemas import SearchResult
+from app.database.functions.chunks.functions import vector_database_law_search
 from app.settings import logger
 import asyncio
-
-
-async def vector_database_law_search(text: str) -> list[SearchResult]:
-    """
-    Ищет правовые выдержки в векторной базе знаний и устраняя найденные дубликаты.
-    При ошибке поиска возвращает пустой список.
-    """
-    try:
-        founded_chunks: list[SearchResult] = await asyncio.to_thread(
-            search, text, 3, 50, 0.5)
-    except Exception as e:
-        logger.warning(
-            f"Поиск по базе знаний не удался, анализ без контекста: {e}")
-        return []
-
-    unique: list[SearchResult] = []
-    seen: set[str] = set()
-    for cell in founded_chunks:
-        if cell.chunk.text in seen:
-            continue
-        seen.add(cell.chunk.text)
-        unique.append(cell)
-
-    logger.info(
-        f"Найдено выдержек в базе знаний: {len(unique)} ")
-    return unique
 
 
 async def get_text_analysis(text) -> list[dict]:

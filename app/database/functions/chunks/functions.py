@@ -1,3 +1,4 @@
+import asyncio
 from time import perf_counter
 import numpy as np
 from app.database.models.functions import embed_text, rerank_results
@@ -132,3 +133,29 @@ async def init_chunks(conn) -> None:
     matrix = np.vstack([chunk.embedding for chunk in chunks])
 
     logger.info(f"База знаний загружена: {len(chunks)} чанков")
+
+
+async def vector_database_law_search(text: str) -> list[SearchResult]:
+    """
+    Ищет правовые выдержки в векторной базе знаний и устраняя найденные дубликаты.
+    При ошибке поиска возвращает пустой список.
+    """
+    try:
+        founded_chunks: list[SearchResult] = await asyncio.to_thread(
+            search, text, 3, 50, 0.5)
+    except Exception as e:
+        logger.warning(
+            f"Поиск по базе знаний не удался, анализ без контекста: {e}")
+        return []
+
+    unique: list[SearchResult] = []
+    seen: set[str] = set()
+    for cell in founded_chunks:
+        if cell.chunk.text in seen:
+            continue
+        seen.add(cell.chunk.text)
+        unique.append(cell)
+
+    logger.info(
+        f"Найдено выдержек в базе знаний: {len(unique)} ")
+    return unique

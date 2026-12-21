@@ -6,15 +6,10 @@ from app.schemas import BotChannelInfo
 from app.settings import settings, logger, MOSCOW_TZ
 from app.ai.functions import load_data
 from app.bot.states import NavigateStates, AnalyzeStates
-from app.bot.functions import (
-    safe_send_document,
-    validate_date_pair,
-    edit_last_message,
-    run_channel_analysis,
-    send_welcome,
-    check_bot_channel_permissions,
-    get_channel_title,
-    resolve_channel)
+from app.bot.functions.messages import safe_send_document, edit_last_message, send_welcome
+from app.bot.functions.analysis import run_channel_analysis
+from app.bot.functions.validating import validate_date_pair
+from app.bot.functions.channel import get_channel_title, check_bot_channel_permissions, resolve_channel
 from app.bot.keyboards import option_user_choice, option_user_go_back, option_user_choose_time_interval
 from app.functions import get_text_analysis
 from app.bot.schemas import BotPermissions, DateValidation
@@ -118,7 +113,7 @@ async def option_message_check(event: MessageCallback, context: BaseContext):
 
 @user_router.message_callback(F.callback.payload ==
                               'back', AnalyzeStates.message_analyze)
-async def back_to_previous(event: MessageCallback, context: BaseContext):
+async def back_to_previous_message(event: MessageCallback, context: BaseContext):
     """Возвращает пользователя к приветствию и главному меню."""
     await asyncio.sleep(0.5)
     user = event.callback.user
@@ -224,7 +219,7 @@ async def option_channel_check(event: MessageCallback, context: BaseContext):
 @user_router.message_callback(F.callback.payload == 'back',
                               NavigateStates.get_channel_url,
                               NavigateStates.get_time_choice)
-async def back_to_previous(event: MessageCallback, context: BaseContext):
+async def back_to_previous_channel(event: MessageCallback, context: BaseContext):
     """Возвращает пользователя в главное меню из режима проверки канала."""
     await asyncio.sleep(0.5)
     await event.edit(text="Выбери дальнейшую опцию", attachments=[option_user_choice()])

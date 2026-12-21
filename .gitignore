@@ -14,4 +14,3 @@ app/database/models/user-bge-m3-int8/
 app/database/models/bge-reranker-v2-m3-int8/
 app/database/data*.onnx
 app/database/data/
-tests
